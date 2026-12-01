@@ -1,32 +1,36 @@
 # Visaw
 
-Visaw converts draw.io diagrams (`.drawio` or `.xml`) into editable Microsoft Visio files (`.vsdx`). It is a standalone local tool, not a fork or a plugin for draw.io Desktop.
+Visaw is an unofficial community build of draw.io Desktop with **File → Export as → VSDX** enabled inside the editor. It is built from the [draw.io Desktop](https://github.com/jgraph/drawio-desktop) app and its [draw.io core](https://github.com/jgraph/drawio).
 
-## Run on Windows
+The export runs locally in the desktop app. It uses [`vsdx-kit`](https://github.com/TopLocalAI/vsdx-kit) as its conversion engine and writes an editable `.vsdx` file through the normal Save dialog.
 
-1. Install Node.js 20 or newer.
-2. In this folder, run `npm install` once.
-3. Run `npm start`.
-4. Open [http://127.0.0.1:4173](http://127.0.0.1:4173), choose a diagram, and select **تبدیل و دانلود VSDX**.
-5. Press `Ctrl+C` in the terminal to stop Visaw.
+## Run from source
 
-The server binds only to `127.0.0.1`. It processes the selected input in memory, does not write it to server-side disk, and does not send it to a remote service. The converted VSDX is returned directly to your browser as a download. AI conversion is not used.
-
-## Persian text and fonts
-
-Visaw preserves draw.io font-family names and marks Arabic-script text with the `fa-IR` language identifier. It does not embed fonts in the Visio file, and the language identifier does not guarantee right-to-left rendering in every Visio version. Install the same font on the computer that opens the VSDX and check Persian text in Visio.
-
-## Conversion limits
-
-Conversion is best-effort; VSDX output is not a lossless round trip. Some draw.io-specific shape libraries, remote images, and advanced styling may not transfer as expected. Visaw displays warnings reported by the converter when available. Keep the `.drawio` source as the editable original.
-
-## Development
+Requirements: Node.js 22.12 or newer.
 
 ```powershell
-npm install
+git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/Soheil-Aghayani/Visaw.git
+cd Visaw
+npm ci
 npm start
 ```
 
-The conversion engine is [`vsdx-kit`](https://github.com/TopLocalAI/vsdx-kit), pinned to version `0.1.1` under its MIT license. `scripts/patch-vsdx-kit.mjs` applies a small, version-checked compatibility patch to preserve font names and add Persian language metadata.
+In draw.io, open **File → Export as → VSDX**. For diagrams with multiple pages, choose whether to export the current page or all pages.
 
-Visaw is not affiliated with draw.io, diagrams.net, or Microsoft.
+## Build a Windows installer
+
+```powershell
+npm run release-win
+```
+
+The installer is written to `dist/`. Alternatively, run **Build Windows installer** from the repository's GitHub Actions tab to create a downloadable build artifact.
+
+## Persian text and conversion limits
+
+Visaw preserves draw.io font-family names and adds the `fa-IR` language identifier to Persian and other Arabic-script text. It does not embed fonts, and right-to-left rendering can vary by Visio version. Some draw.io shapes, images, or styling may be approximated during conversion; keep the `.drawio` source as the authoritative editable copy.
+
+## Updates and licenses
+
+Automatic updates are disabled so the custom export feature is not replaced by an upstream binary. Check this repository for future Visaw builds.
+
+The desktop shell is licensed under GPL-3.0-only. The draw.io core submodule is Apache-2.0, and `vsdx-kit` is MIT-licensed. Visaw is not affiliated with JGraph, draw.io, diagrams.net, or Microsoft.

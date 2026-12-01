@@ -69,3 +69,121 @@ await patchFile('dist/vsdx/text.js', [
     count: 2,
   },
 ]);
+
+const bootstrapPath = fileURLToPath(new URL(
+  '../drawio/src/main/webapp/js/bootstrap.js',
+  import.meta.url,
+));
+let bootstrap = (await readFile(bootstrapPath, 'utf8')).replaceAll('\r\n', '\n');
+const electronDetection = `var mxIsElectron = (window.process != null && window.process.versions != null &&
+                    window.process.versions['electron'] != null) ||
+                    (navigator.userAgent != null && navigator.userAgent.toLowerCase().indexOf(' electron/') > -1 &&
+                    navigator.userAgent.indexOf(' draw.io/') > -1);`;
+
+if (!bootstrap.includes(electronDetection)) {
+  const userAgentDetection = /var mxIsElectron = navigator\.userAgent != null && navigator\.userAgent\.toLowerCase\(\)\.indexOf\(' electron\/'\) > -1 &&\s*navigator\.userAgent\.indexOf\(' draw\.io\/'\) > -1;/g;
+  const matches = [...bootstrap.matchAll(userAgentDetection)];
+
+  if (matches.length !== 1) {
+    throw new Error(`Cannot safely detect Electron: expected one User-Agent check in bootstrap.js, found ${matches.length}.`);
+  }
+
+  bootstrap = bootstrap.replace(userAgentDetection, electronDetection);
+}
+
+const earlyCheck = '                mxScriptsLoaded = true;\n                checkAllLoaded();';
+const deferredCheck = '                mxScriptsLoaded = true;\n                if (!mxIsElectron)\n                {\n                    checkAllLoaded();\n                }';
+const electronLoad = "mxscript('js/diagramly/ElectronApp.js', function()\n                        {\n                            mxscript('js/extensions.min.js', function()";
+const electronLoadWithCheck = "mxscript('js/diagramly/ElectronApp.js', function()\n                        {\n                            checkAllLoaded();\n                            mxscript('js/extensions.min.js', function()";
+const hasDeferredCheck = bootstrap.includes(deferredCheck);
+const hasElectronLoadWithCheck = bootstrap.includes(electronLoadWithCheck);
+
+if (hasDeferredCheck !== hasElectronLoadWithCheck) {
+  throw new Error('Cannot safely order Visaw startup: bootstrap.js contains a partial custom patch.');
+}
+
+if (!hasDeferredCheck) {
+  if (bootstrap.split(earlyCheck).length - 1 !== 1 || bootstrap.split(electronLoad).length - 1 !== 1) {
+    throw new Error('Cannot safely order Visaw startup: bootstrap.js no longer matches the expected draw.io Desktop source.');
+  }
+
+  bootstrap = bootstrap.replace(earlyCheck, deferredCheck).replace(electronLoad, electronLoadWithCheck);
+}
+
+await writeFile(bootstrapPath, bootstrap, 'utf8');
+
+const appBundlePath = fileURLToPath(new URL(
+  '../drawio/src/main/webapp/js/app.min.js',
+  import.meta.url,
+));
+let appBundle = (await readFile(appBundlePath, 'utf8')).replaceAll('\r\n', '\n');
+
+const localExportMethod = `EditorUi.prototype.exportVisio=function(currentPage)
+{
+	if (!this.spinner.spin(document.body, mxResources.get("loading")))
+	{
+		return;
+	}
+
+	var editorUi = this;
+
+	try
+	{
+		var xml = this.getFileData(true, null, null, null, true,
+			currentPage === true, null, null, null, true);
+
+		window.electron.request({
+			action: "exportVsdx",
+			xml: xml,
+			fileTitle: this.getBaseFilename(true),
+			lastExportDir: window.localStorage.getItem(".lastExpDir")
+		}, function(result)
+		{
+			if (result != null)
+			{
+				try
+					{
+					window.localStorage.setItem(".lastExpDir", result.directory);
+				}
+				catch (e) {}
+			}
+
+			editorUi.spinner.stop();
+		}, function(errMsg, e)
+		{
+			editorUi.spinner.stop();
+			editorUi.handleError(e || errMsg);
+		});
+	}
+	catch (e)
+	{
+		this.spinner.stop();
+		this.handleError(e);
+	}
+}`;
+
+if (!appBundle.includes(localExportMethod)) {
+  const exportMethod = 'EditorUi.prototype.exportVisio=function(d){';
+  const nextMethod = ';EditorUi.prototype.convertLucidChart=function(d,f,l){';
+  const start = appBundle.indexOf(exportMethod);
+  const end = appBundle.indexOf(nextMethod, start);
+
+  if (start < 0 || appBundle.indexOf(exportMethod, start + exportMethod.length) >= 0 || end < 0) {
+    throw new Error('Cannot safely replace the VSDX exporter: app.min.js no longer matches the expected draw.io Desktop bundle.');
+  }
+
+  appBundle = appBundle.slice(0, start) + localExportMethod + appBundle.slice(end);
+}
+
+const gatedVsdxMenu = '!c.vsdxExportEnabled()||"undefined"===typeof VsdxExport&&c.isOffline()||this.addMenuItems(v,["exportVsdx"],z);';
+const desktopVsdxMenu = '!window.electron&&(!c.vsdxExportEnabled()||"undefined"===typeof VsdxExport&&c.isOffline())||this.addMenuItems(v,["exportVsdx"],z);';
+
+if (!appBundle.includes(desktopVsdxMenu)) {
+  if (appBundle.split(gatedVsdxMenu).length - 1 !== 1) {
+    throw new Error('Cannot safely enable the VSDX menu: app.min.js no longer matches the expected draw.io Desktop bundle.');
+  }
+
+  appBundle = appBundle.replace(gatedVsdxMenu, desktopVsdxMenu);
+}
+
+await writeFile(appBundlePath, appBundle, 'utf8');
