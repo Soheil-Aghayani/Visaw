@@ -1,0 +1,17 @@
+{
+  "name": "visaw",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A local, best-effort converter from draw.io diagrams to editable Visio files.",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/patch-vsdx-kit.mjs",
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "vsdx-kit": "0.1.1"
+  }
+}
