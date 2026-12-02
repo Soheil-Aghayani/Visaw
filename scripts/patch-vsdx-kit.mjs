@@ -41,6 +41,10 @@ async function patchFile(relativePath, replacements) {
 
 await patchFile('dist/drawio/read.js', [
   {
+    before: '    s = s.replace(/<br\\s*\\/?>/gi, "\\n");',
+    after: '    s = s.replace(/<br\\s*\\/?>/gi, "\\n");\n    s = s.replace(/<hr\\b[^>]*\\/?>/gi, "\\n");',
+  },
+  {
     before: '    if (st.fontSize)\n        style.fontSize = Number(st.fontSize);',
     after: '    if (st.fontSize)\n        style.fontSize = Number(st.fontSize);\n    if (st.fontFamily)\n        style.fontFamily = st.fontFamily;',
   },
@@ -55,6 +59,18 @@ await patchFile('dist/drawio/read.js', [
   {
     before: '            style: edgeArrowStyle(st),',
     after: '            style: styleForLabel(edgeArrowStyle(st), htmlToPlainText(String(c.value ?? "")) || edgeLabels.get(c.id) || ""),',
+  },
+  {
+    before: '        const mxPoints = asArray(g.mxPoint);\n        for (const pt of mxPoints) {',
+    after: '        const mxPoints = asArray(g.mxPoint);\n        const sourceConnected = c.source != null && cellById.has(c.source);\n        const targetConnected = c.target != null && cellById.has(c.target);\n        for (const pt of mxPoints) {',
+  },
+  {
+    before: '            if (pt.as === "sourcePoint") {',
+    after: '            if (pt.as === "sourcePoint" && !sourceConnected) {',
+  },
+  {
+    before: '            if (pt.as === "targetPoint") {',
+    after: '            if (pt.as === "targetPoint" && !targetConnected) {',
   },
 ]);
 
